@@ -12,6 +12,18 @@
   --white: #ffffff;
   --font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Arial Narrow", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+
+  /* Aplikasi check-in admin */
+  --pin-blue: #203f9a;
+  --pin-blue-dark: #17307a;
+  --pin-sky: #94c2da;
+  --pin-sky-soft: #e7f2f8;
+  --pin-gold: #ffd700;
+  --pin-gold-soft: #fff6c9;
+  --pin-ok: #0f7a3d;
+  --pin-ok-soft: #e6f6ec;
+  --pin-bad: #b3261e;
+  --pin-bad-soft: #fdeceb;
 }
 
 * { box-sizing: border-box; }
@@ -161,4 +173,82 @@ code { overflow-wrap: anywhere; font-size: 12px; }
   .field-full { grid-column: auto; }
   .manual-scan { grid-template-columns: 1fr; }
   .manual-scan .button { margin-bottom: 0; }
+}
+
+/* ============================================================
+   Aplikasi check-in admin (/login dan /scanner)
+   ============================================================ */
+
+.checkin-app { min-height: 100dvh; display: flex; flex-direction: column; background: var(--pin-sky-soft); color: #16233d; }
+
+.login-shell { min-height: 100dvh; display: grid; place-items: center; padding: 28px 18px; background: linear-gradient(170deg, var(--pin-sky) 0%, #cfe4ee 55%, var(--pin-sky-soft) 100%); }
+.login-card { width: min(430px, 100%); padding: 30px 26px 32px; border-radius: 22px; background: var(--white); box-shadow: 0 26px 60px rgba(32, 63, 154, .18); }
+.login-brand { display: flex; align-items: center; gap: 12px; }
+.login-mark { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--pin-blue); color: var(--pin-gold); font: 800 17px/1 var(--font-display), sans-serif; letter-spacing: .02em; }
+.login-brand-text { display: grid; gap: 2px; }
+.login-brand-text strong { font: 800 15px var(--font-display), sans-serif; color: var(--pin-blue); letter-spacing: .04em; }
+.login-brand-text span { font-size: 12px; color: #5b6b84; }
+.login-card h1 { margin: 22px 0 8px; font: 800 clamp(26px, 7vw, 32px) var(--font-display), sans-serif; letter-spacing: -.02em; color: var(--pin-blue); }
+.login-card > p { margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: #5b6b84; }
+.login-rule { height: 4px; width: 56px; margin-bottom: 20px; border-radius: 999px; background: var(--pin-gold); }
+.login-note { margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: #6b7a91; text-align: center; }
+
+.checkin-form { display: grid; gap: 16px; }
+.checkin-form .field label { font-size: 13px; font-weight: 700; color: #24344f; }
+.checkin-form .field input { min-height: 52px; border-radius: 13px; border: 1px solid #c8dbe6; background: var(--white); font-size: 16px; }
+.checkin-form .field input:focus { border-color: var(--pin-blue); box-shadow: 0 0 0 3px rgba(32, 63, 154, .14); }
+.button-pin { width: 100%; min-height: 52px; border-radius: 999px; color: var(--white); background: var(--pin-blue); font-size: 15px; font-weight: 800; box-shadow: 0 14px 28px rgba(32, 63, 154, .22); }
+.button-pin:hover { background: var(--pin-blue-dark); }
+.button-pin:disabled { opacity: .62; box-shadow: none; transform: none; cursor: not-allowed; }
+.button-ghost { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .14); color: var(--white); font-size: 13px; font-weight: 700; }
+.button-ghost:hover { background: rgba(255, 255, 255, .24); }
+
+.checkin-header { padding: 16px 0; background: var(--pin-blue); color: var(--white); box-shadow: 0 10px 28px rgba(32, 63, 154, .22); }
+.checkin-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.checkin-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.checkin-mark { width: 42px; height: 42px; flex-shrink: 0; border-radius: 13px; display: grid; place-items: center; background: var(--pin-gold); color: var(--pin-blue); font: 800 15px/1 var(--font-display), sans-serif; }
+.checkin-identity div { min-width: 0; }
+.checkin-identity strong { display: block; font: 800 14px var(--font-display), sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.checkin-identity span { display: block; font-size: 12px; color: rgba(255, 255, 255, .78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.checkin-main { flex: 1; width: min(760px, calc(100% - 32px)); margin: 26px auto 42px; display: grid; gap: 18px; }
+.checkin-intro h1 { margin: 0 0 8px; font: 800 clamp(26px, 6vw, 36px) var(--font-display), sans-serif; letter-spacing: -.02em; color: var(--pin-blue); }
+.checkin-intro p { margin: 0; font-size: 14px; line-height: 1.6; color: #55647d; }
+.checkin-card { padding: 20px; border-radius: 22px; background: var(--white); border: 1px solid #d7e7f0; box-shadow: 0 18px 44px rgba(32, 63, 154, .1); }
+
+.scan-stage { position: relative; border-radius: 18px; overflow: hidden; background: var(--pin-sky-soft); border: 2px solid var(--pin-sky); aspect-ratio: 1 / 1; max-height: 62dvh; }
+.scan-stage.is-live { border-color: var(--pin-blue); background: #061024; }
+.scan-reader { position: absolute; inset: 0; }
+.scan-reader video { width: 100% !important; height: 100% !important; object-fit: cover; }
+.scan-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 22px; text-align: center; color: var(--pin-blue); pointer-events: none; }
+.scan-overlay p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.55; max-width: 30ch; }
+.scan-frame { position: absolute; inset: 12%; border-radius: 16px; border: 3px solid var(--pin-gold); box-shadow: 0 0 0 9999px rgba(6, 16, 36, .34); pointer-events: none; }
+.scan-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--pin-blue); }
+.scan-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pin-sky); }
+.scan-dot.is-live { background: var(--pin-ok); }
+.scan-dot.is-busy { background: var(--pin-gold); }
+.scan-camera-action { margin-top: 12px; }
+
+.manual-block { margin-top: 18px; padding-top: 18px; border-top: 1px dashed #cddfe9; display: grid; gap: 12px; }
+.manual-block label { font-size: 13px; font-weight: 700; color: #24344f; }
+.manual-block input { width: 100%; min-height: 52px; padding: 0 14px; border-radius: 13px; border: 1px solid #c8dbe6; background: var(--white); font-size: 16px; outline: none; }
+.manual-block input:focus { border-color: var(--pin-blue); box-shadow: 0 0 0 3px rgba(32, 63, 154, .14); }
+.manual-hint { margin: 0; font-size: 12px; color: #6b7a91; }
+
+.result-panel { display: grid; gap: 6px; padding: 20px; border-radius: 18px; border: 2px solid transparent; }
+.result-panel strong { font: 800 clamp(20px, 5vw, 26px) var(--font-display), sans-serif; letter-spacing: -.01em; }
+.result-name { font-size: 17px; font-weight: 700; }
+.result-meta { font-size: 13px; opacity: .85; }
+.result-success { background: var(--pin-ok-soft); border-color: var(--pin-ok); color: #0b5c2e; }
+.result-duplicate { background: var(--pin-gold-soft); border-color: var(--pin-gold); color: #6b5300; }
+.result-invalid { background: var(--pin-bad-soft); border-color: var(--pin-bad); color: #8c1d17; }
+.result-warning { background: #eaf3f8; border-color: var(--pin-sky); color: #1b3a63; }
+.result-idle { background: var(--pin-sky-soft); border-color: #d7e7f0; color: #55647d; text-align: center; font-size: 13px; padding: 18px; }
+
+@media (max-width: 560px) {
+  .checkin-main { width: min(100% - 24px, 760px); margin: 18px auto 32px; gap: 14px; }
+  .checkin-card { padding: 16px; border-radius: 18px; }
+  .scan-stage { aspect-ratio: 3 / 4; max-height: 58dvh; }
+  .checkin-identity span { display: none; }
+  .login-card { padding: 24px 20px 26px; }
 }

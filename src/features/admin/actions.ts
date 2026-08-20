@@ -13,7 +13,8 @@ export async function reviewPayment(_: ReviewState, formData: FormData): Promise
   const paymentId = String(formData.get("paymentId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
-  if (!paymentId || !["approved", "rejected"].includes(decision)) return { error: "Keputusan tidak valid." };
+  if (!paymentId || paymentId.length > 36 || !["approved", "rejected"].includes(decision)) return { error: "Keputusan tidak valid." };
+  if (reason.length > 500) return { error: "Alasan penolakan maksimal 500 karakter." };
   if (decision === "rejected" && !reason) return { error: "Alasan penolakan wajib diisi." };
 
   const supabase = await createClient();

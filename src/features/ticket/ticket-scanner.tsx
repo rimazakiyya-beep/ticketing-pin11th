@@ -1,78 +1,158 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Camera, CameraOff } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Camera, CameraOff, LoaderCircle, ScanLine } from "lucide-react";
+
+export type CameraState = "starting" | "live" | "validating" | "blocked" | "stopped";
 
 type ScannerProps = {
-  enabled?: boolean;
-  onScan?: (token: string) => Promise<void> | void;
+  onScan: (code: string) => Promise<void> | void;
+  resumeDelayMs?: number;
 };
 
-export function TicketScanner({ enabled = false, onScan }: ScannerProps) {
-  const readerId = `ticket-reader-${useId().replace(/:/g, "")}`;
+const MAX_CODE_LENGTH = 128;
+
+export function TicketScanner({ onScan, resumeDelayMs = 2000 }: ScannerProps) {
+  const readerId = `pin-reader-${useId().replace(/:/g, "")}`;
   const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [active, setActive] = useState(false);
-  const [message, setMessage] = useState(enabled ? "Kamera siap diaktifkan" : "Login panitia diperlukan");
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  const onScanRef = useRef(onScan);
+  const [state, setState] = useState<CameraState>("starting");
 
   useEffect(() => {
-    return () => {
-      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
-      void scannerRef.current?.stop().catch(() => undefined);
-    };
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  const clearResumeTimer = useCallback(() => {
+    if (resumeTimerRef.current) {
+      clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
   }, []);
 
-  async function start() {
-    if (!enabled) return;
+  const start = useCallback(async () => {
+    if (scannerRef.current) return;
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
+      if (!mountedRef.current) return;
+      setState("starting");
       const scanner = new Html5Qrcode(readerId);
       scannerRef.current = scanner;
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
-        async (token) => {
-          setMessage("Memvalidasi tiket...");
-          scanner.pause(true);
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        async (code) => {
+          const value = code?.trim();
+          if (!value || value.length > MAX_CODE_LENGTH || busyRef.current) return;
+          busyRef.current = true;
+          if (mountedRef.current) setState("validating");
           try {
-            await onScan?.(token);
+            scanner.pause(true);
+          } catch {
+            /* kamera sudah berhenti */
+          }
+          try {
+            await onScanRef.current(value);
           } finally {
+            clearResumeTimer();
             resumeTimerRef.current = setTimeout(() => {
-              if (scannerRef.current === scanner) {
+              busyRef.current = false;
+              if (scannerRef.current !== scanner || !mountedRef.current) return;
+              try {
                 scanner.resume();
-                setMessage("Arahkan kamera ke QR tiket");
+                setState("live");
+              } catch {
+                setState("stopped");
               }
-            }, 1800);
+            }, resumeDelayMs);
           }
         },
         () => undefined,
       );
-      setActive(true);
-      setMessage("Arahkan kamera ke QR tiket");
+      if (!mountedRef.current) {
+        void scanner.stop().catch(() => undefined);
+        return;
+      }
+      setState("live");
     } catch {
       scannerRef.current = null;
-      setMessage("Kamera tidak dapat diakses. Periksa izin browser.");
+      if (mountedRef.current) setState("blocked");
     }
-  }
+  }, [clearResumeTimer, readerId, resumeDelayMs]);
 
-  async function stop() {
-    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
-    await scannerRef.current?.stop().catch(() => undefined);
+  const stop = useCallback(async () => {
+    clearResumeTimer();
+    busyRef.current = false;
+    const scanner = scannerRef.current;
     scannerRef.current = null;
-    setActive(false);
-    setMessage("Kamera dihentikan");
-  }
+    await scanner?.stop().catch(() => undefined);
+    if (mountedRef.current) setState("stopped");
+  }, [clearResumeTimer]);
+
+  const startRef = useRef(start);
+
+  useEffect(() => {
+    startRef.current = start;
+  }, [start]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const autoStart = setTimeout(() => {
+      void startRef.current?.();
+    }, 0);
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(autoStart);
+      clearResumeTimer();
+      const scanner = scannerRef.current;
+      scannerRef.current = null;
+      void scanner?.stop().catch(() => undefined);
+    };
+  }, [clearResumeTimer]);
+
+  const live = state === "live" || state === "validating";
+  const overlay = {
+    starting: "Menyiapkan kamera dan meminta izin akses...",
+    live: null,
+    validating: "Memvalidasi kode peserta...",
+    blocked: "Kamera tidak dapat diakses. Izinkan kamera di browser atau gunakan input kode manual di bawah.",
+    stopped: "Kamera dimatikan. Aktifkan kembali untuk melanjutkan scan.",
+  }[state];
+
+  const statusLabel = {
+    starting: "Menyiapkan kamera",
+    live: "Kamera aktif - siap scan",
+    validating: "Memvalidasi kode",
+    blocked: "Kamera tidak tersedia",
+    stopped: "Kamera nonaktif",
+  }[state];
 
   return (
     <div>
-      <div className="scanner-stage">
-        <div className="scanner-box" id={readerId} />
-        {!active && <div className="scanner-placeholder"><Camera size={42} /><p>{message}</p></div>}
+      <div className={`scan-stage${live ? " is-live" : ""}`}>
+        <div className="scan-reader" id={readerId} />
+        {live && <div className="scan-frame" aria-hidden="true" />}
+        {overlay && (
+          <div className="scan-overlay">
+            {state === "starting" || state === "validating" ? <LoaderCircle size={38} aria-hidden="true" /> : <Camera size={38} aria-hidden="true" />}
+            <p>{overlay}</p>
+          </div>
+        )}
       </div>
-      <button className="button button-light" type="button" disabled={!enabled} onClick={active ? stop : start} style={{ marginTop: 14, width: "100%" }}>
-        {active ? <CameraOff size={18} /> : <Camera size={18} />}
-        {active ? "Matikan kamera" : "Aktifkan kamera"}
-      </button>
+
+      <div className="scan-status" role="status" aria-live="polite">
+        <span className={`scan-dot${state === "live" ? " is-live" : state === "validating" || state === "starting" ? " is-busy" : ""}`} aria-hidden="true" />
+        {statusLabel}
+      </div>
+
+      {state !== "starting" && (
+        <button className="button button-light scan-camera-action" type="button" style={{ width: "100%" }} onClick={live ? stop : start}>
+          {live ? <CameraOff size={18} aria-hidden="true" /> : <ScanLine size={18} aria-hidden="true" />}
+          {live ? "Matikan kamera" : "Aktifkan kamera"}
+        </button>
+      )}
     </div>
   );
 }

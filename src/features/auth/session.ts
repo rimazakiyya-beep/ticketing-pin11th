@@ -12,6 +12,6 @@ export async function getStaffSession() {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (!profile) return null;
+  if (!profile || profile.role !== "admin") return null;
   return { user, profile };
 }

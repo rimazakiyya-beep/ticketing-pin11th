@@ -7,17 +7,17 @@ import { StatusAccessForm } from "@/features/status/status-access-form";
 import { disconnectRegistration } from "@/features/status/actions";
 import { clearParticipantAccess, getParticipantAccess } from "@/features/status/access";
 import { TicketView } from "@/features/ticket/ticket-view";
-import { createPublicServerClient } from "@/lib/supabase/public-server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const statusLabels = { waiting_payment: "Menunggu pembayaran", waiting_review: "Menunggu verifikasi", approved: "Pembayaran disetujui", rejected: "Pembayaran ditolak", expired: "Pendaftaran kedaluwarsa" } as const;
 const currency = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 
-export default async function StatusPage({ searchParams }: { searchParams: Promise<{ registered?: string; submitted?: string }> }) {
+export default async function StatusPage({ searchParams }: { searchParams: Promise<{ registered?: string; submitted?: string; delivery?: string }> }) {
   const query = await searchParams;
   const access = await getParticipantAccess();
-  if (!access) return <><div className="page-top"><SiteHeader /><div className="shell page-title"><div className="eyebrow">Status pendaftaran</div><h1 className="display">Lacak pendaftaranmu.</h1><p>Masukkan nomor pendaftaran, email, dan kode akses rahasia.</p></div></div><main className="shell status-search panel"><StatusAccessForm /></main></>;
+  if (!access) return <><div className="page-top"><SiteHeader /><div className="shell page-title"><div className="eyebrow">Status pendaftaran</div><h1 className="display">Lacak pendaftaranmu.</h1><p>Masukkan nomor pendaftaran, email, dan kode akses rahasia.</p></div></div><main className="shell status-search panel">{query.registered && <div className={`alert ${query.delivery === "sent" ? "alert-success" : "alert-warning"}`}>{query.delivery === "sent" ? "Pendaftaran berhasil. Nomor pendaftaran dan kode akses telah dikirim ke email." : "Pendaftaran berhasil, tetapi email akses belum dapat dikirim. Hubungi panitia dengan email yang didaftarkan."}</div>}<StatusAccessForm /></main></>;
 
-  const supabase = createPublicServerClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("get_registration_status", { registration_number: access.registrationNumber, email: access.email, portal_token: access.token });
   const status = data?.[0];
   if (error || !status) {

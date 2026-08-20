@@ -17,8 +17,17 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  const path = request.nextUrl.pathname;
+  if (!user && path.startsWith("/scanner")) {
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = "";
+    return NextResponse.redirect(login);
+  }
+
   return response;
 }
 
-export const config = { matcher: ["/panitia/:path*"] };
+export const config = { matcher: ["/", "/login", "/scanner/:path*"] };

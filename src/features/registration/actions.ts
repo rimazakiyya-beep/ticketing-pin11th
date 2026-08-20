@@ -3,10 +3,10 @@
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { registrationSchema } from "@/features/registration/schema";
-import { setParticipantAccess } from "@/features/status/access";
-import { createPublicServerClient } from "@/lib/supabase/public-server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { eventConfig } from "@/config/event";
-import { sendRegistrationEmail } from "@/lib/email";
+import { isEmailConfigured, sendRegistrationEmail } from "@/lib/email";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export type RegistrationState = { error?: string; fields?: Record<string, string> };
 
@@ -32,8 +32,13 @@ export async function registerParticipant(_: RegistrationState, formData: FormDa
     return { error: "Periksa kembali data pendaftaran.", fields: Object.fromEntries(Object.entries(flattened).map(([key, value]) => [key, value?.[0] ?? "Tidak valid"])) };
   }
 
+  if (!isEmailConfigured()) return { error: "Pendaftaran belum dapat dibuka karena layanan email belum siap." };
+  if (!await consumeRateLimit("registration", parsed.data.email, 5, 60 * 60)) {
+    return { error: "Terlalu banyak percobaan pendaftaran. Silakan coba lagi nanti." };
+  }
+
   const token = randomBytes(32).toString("base64url");
-  const supabase = createPublicServerClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("register_participant", {
     event_slug: eventConfig.slug,
     full_name: parsed.data.fullName,
@@ -49,7 +54,10 @@ export async function registerParticipant(_: RegistrationState, formData: FormDa
     return { error: key ? errors[key] : "Pendaftaran gagal diproses. Silakan coba lagi." };
   }
 
-  await setParticipantAccess({ registrationNumber: data[0].registration_number, email: parsed.data.email.toLowerCase(), token });
-  await sendRegistrationEmail({ email: parsed.data.email, fullName: parsed.data.fullName, registrationNumber: data[0].registration_number, accessCode: token });
-  redirect("/status?registered=1");
+  const emailResult = await sendRegistrationEmail({ email: parsed.data.email, fullName: parsed.data.fullName, registrationNumber: data[0].registration_number, accessCode: token });
+  if (!emailResult.sent) {
+    await supabase.from("participants").delete().eq("registration_number", data[0].registration_number);
+    return { error: "Pendaftaran belum tersimpan karena email akses gagal dikirim. Silakan coba lagi." };
+  }
+  redirect("/status?registered=1&delivery=sent");
 }

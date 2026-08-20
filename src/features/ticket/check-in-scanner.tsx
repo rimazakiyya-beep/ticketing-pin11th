@@ -3,24 +3,83 @@
 import { useState } from "react";
 import { TicketScanner } from "@/features/ticket/ticket-scanner";
 import { ManualTicketInput } from "@/features/ticket/manual-ticket-input";
+import { MAX_CODE_LENGTH, mapCheckinResult, type Feedback, type RpcRow } from "@/features/ticket/checkin-result";
 import { createClient } from "@/lib/supabase/client";
 
-type ScanResult = { result: string; participant_name: string | null; ticket_number: string | null; checked_in_at: string | null };
+const timeFormatter = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+function formatTime(value: string | null) {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : `${timeFormatter.format(parsed)} WIB`;
+}
 
 export function CheckInScanner() {
-  const [result, setResult] = useState<ScanResult | null>(null);
-  const [error, setError] = useState<string>();
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  async function scan(token: string) {
-    setError(undefined);
-    const supabase = createClient();
-    const { data, error: scanError } = await supabase.rpc("check_in_ticket", { qr_token: token, device: navigator.userAgent.slice(0, 500) });
-    if (scanError || !data?.[0]) {
-      setError(scanError?.message.includes("not_authorized") ? "Sesi tidak memiliki akses scanner. Silakan login ulang." : "Tiket gagal divalidasi.");
+  async function scan(code: string) {
+    const value = code.trim();
+    if (!value || value.length > MAX_CODE_LENGTH) {
+      setFeedback({ kind: "invalid" });
       return;
     }
-    setResult(data[0]);
+
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("checkin_peserta", { kode: value });
+    setFeedback(mapCheckinResult((data as RpcRow[] | null)?.[0], error?.message));
   }
 
-  return <div><TicketScanner enabled onScan={scan} /><ManualTicketInput onSubmit={scan} />{error && <div className="alert alert-error scan-feedback">{error}</div>}{result && <div className={`alert scan-feedback ${result.result === "success" ? "alert-success" : result.result === "already_checked_in" ? "alert-warning" : "alert-error"}`}><strong>{result.result === "success" ? "Check-in berhasil" : result.result === "already_checked_in" ? "Tiket sudah digunakan" : "Tiket tidak valid"}</strong>{result.participant_name && <span>{result.participant_name} · {result.ticket_number}</span>}</div>}</div>;
+  return (
+    <>
+      <section className="checkin-card">
+        <TicketScanner onScan={scan} />
+        <ManualTicketInput onSubmit={scan} />
+      </section>
+
+      <section aria-live="polite">
+        {!feedback && <div className="result-panel result-idle">Belum ada kode yang divalidasi.</div>}
+
+        {feedback?.kind === "success" && (
+          <div className="result-panel result-success">
+            <strong>Check-in berhasil</strong>
+            {feedback.name && <span className="result-name">{feedback.name}</span>}
+            {formatTime(feedback.at) && <span className="result-meta">{formatTime(feedback.at)}</span>}
+          </div>
+        )}
+
+        {feedback?.kind === "duplicate" && (
+          <div className="result-panel result-duplicate">
+            <strong>Sudah check-in sebelumnya</strong>
+            {feedback.name && <span className="result-name">{feedback.name}</span>}
+            <span className="result-meta">{formatTime(feedback.at) ? `Check-in: ${formatTime(feedback.at)}` : "Waktu check-in tidak tercatat."}</span>
+          </div>
+        )}
+
+        {feedback?.kind === "invalid" && (
+          <div className="result-panel result-invalid">
+            <strong>Kode tidak ditemukan</strong>
+            <span className="result-meta">Periksa barcode peserta, lalu coba scan atau masukkan kode lagi.</span>
+          </div>
+        )}
+
+        {feedback?.kind === "unauthorized" && (
+          <div className="result-panel result-invalid">
+            <strong>Akses ditolak</strong>
+            <span className="result-meta">Sesi ini bukan admin. Silakan keluar dan login ulang dengan akun admin.</span>
+          </div>
+        )}
+
+        {feedback?.kind === "network" && (
+          <div className="result-panel result-warning">
+            <strong>Koneksi bermasalah</strong>
+            <span className="result-meta">Kode belum tervalidasi. Periksa jaringan, lalu scan ulang kode yang sama.</span>
+          </div>
+        )}
+      </section>
+    </>
+  );
 }

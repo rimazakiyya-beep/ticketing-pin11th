@@ -3,27 +3,45 @@
 import { FormEvent, useState } from "react";
 import { Keyboard, LoaderCircle } from "lucide-react";
 
-export function ManualTicketInput({ onSubmit }: { onSubmit: (token: string) => Promise<void> }) {
-  const [token, setToken] = useState("");
+const MAX_CODE_LENGTH = 128;
+
+export function ManualTicketInput({ onSubmit }: { onSubmit: (code: string) => Promise<void> }) {
+  const [code, setCode] = useState("");
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = token.trim();
-    if (!value) return;
+    const value = code.trim();
+    if (!value || value.length > MAX_CODE_LENGTH) return;
     setPending(true);
     try {
       await onSubmit(value);
-      setToken("");
+      setCode("");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <form className="manual-scan" onSubmit={submit}>
-      <div className="field"><label htmlFor="ticket-token">Input kode QR manual</label><input id="ticket-token" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Tempel isi kode QR" autoComplete="off" /></div>
-      <button className="button button-light" disabled={pending || !token.trim()}>{pending ? <LoaderCircle size={18} /> : <Keyboard size={18} />} Validasi kode</button>
+    <form className="manual-block" onSubmit={submit}>
+      <div>
+        <label htmlFor="kode-unik">Kode unik peserta</label>
+        <p className="manual-hint">Gunakan bila barcode tidak terbaca kamera.</p>
+      </div>
+      <input
+        id="kode-unik"
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        placeholder="Contoh: PIN11-A7K92X"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={MAX_CODE_LENGTH}
+      />
+      <button className="button button-pin" disabled={pending || !code.trim()}>
+        {pending ? <LoaderCircle size={18} aria-hidden="true" /> : <Keyboard size={18} aria-hidden="true" />}
+        {pending ? "Memvalidasi..." : "Validasi kode"}
+      </button>
     </form>
   );
 }

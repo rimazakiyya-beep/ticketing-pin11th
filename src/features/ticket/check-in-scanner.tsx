@@ -30,7 +30,7 @@ export function CheckInScanner() {
 
     const supabase = createClient();
     const { data, error } = await supabase.rpc("checkin_peserta", { kode: value });
-    setFeedback(mapCheckinResult((data as RpcRow[] | null)?.[0], error?.message));
+    setFeedback(mapCheckinResult((data as RpcRow[] | null)?.[0], error));
   }
 
   return (
@@ -70,6 +70,13 @@ export function CheckInScanner() {
           <div className="result-panel result-invalid">
             <strong>Akses ditolak</strong>
             <span className="result-meta">Sesi ini bukan admin. Silakan keluar dan login ulang dengan akun admin.</span>
+          </div>
+        )}
+
+        {feedback?.kind === "backend-outdated" && (
+          <div className="result-panel result-invalid">
+            <strong>Server belum siap</strong>
+            <span className="result-meta">Fungsi check-in belum tersedia di database. Migration Supabase belum dijalankan. Hubungi pengelola aplikasi sebelum melanjutkan check-in.</span>
           </div>
         )}
 

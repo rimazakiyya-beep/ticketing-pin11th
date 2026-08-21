@@ -211,6 +211,41 @@ Keputusan deployment masih diperlukan: aplikasi ini dapat menjadi **build/route 
 
 ---
 
+## 15. Prosedur deploy (mencegah mismatch frontend-backend)
+
+Migration Supabase tidak otomatis berjalan saat Vercel deploy. Urutan berikut wajib diikuti agar frontend tidak pernah live mendahului backend yang dibutuhkannya.
+
+### Urutan wajib
+
+| Langkah | Tindakan | Verifikasi |
+|---|---|---|
+| 1 | Jalankan migration `202608180001_create_peserta_checkin.sql` di Supabase | `select routine_name from information_schema.routines where routine_schema='public' and routine_name='checkin_peserta';` mengembalikan 1 baris |
+| 2 | Pastikan tabel `peserta` terisi dari Google Sheet | `select count(*) from public.peserta;` > 0 |
+| 3 | Pastikan env Production di Vercel lengkap | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
+| 4 | Deploy frontend (push ke `main`) | Build Vercel sukses |
+| 5 | Cek endpoint kesiapan | `GET /api/health` mengembalikan `200` dengan `checkinRpc: "ready"` |
+| 6 | Uji login admin + satu scan nyata | Hasil `Check-in berhasil` |
+
+### Aturan kompatibilitas
+
+- **Backend dulu, frontend kemudian.** Tambah tabel/RPC baru sebelum frontend yang memakainya di-deploy.
+- **Additive-only saat deploy.** Jangan hapus atau ubah signature RPC yang masih dipakai deployment aktif. RPC lama (`check_in_ticket`) dibiarkan ada supaya rollback frontend tetap aman.
+- **Hapus belakangan.** Pembersihan RPC/tabel lama hanya dilakukan setelah tidak ada deployment aktif yang memakainya.
+
+### Perlindungan runtime
+
+Bila urutan di atas dilanggar, aplikasi tidak menampilkan error mentah:
+
+- `/scanner` menjalankan pemeriksaan kesiapan backend saat render dan menampilkan banner **"Backend belum siap"** bila RPC `checkin_peserta` belum ada.
+- Hasil scan memunculkan state **"Server belum siap"** (bukan "kode tidak ditemukan") bila RPC hilang, sehingga admin tidak salah menyimpulkan barcode peserta rusak.
+- `GET /api/health` melaporkan commit yang sedang live beserta status RPC untuk verifikasi pasca-deploy.
+
+### Rollback
+
+Deployment Vercel bersifat immutable dan berpindah secara atomic, sehingga tidak ada kondisi separuh versi lama dan separuh versi baru. Untuk kembali ke versi sebelumnya: **Deployments** → pilih deployment stabil → **Promote to Production**. Rollback frontend aman selama aturan additive-only di atas dipatuhi.
+
+---
+
 ## 14. Out of scope — eksplisit
 
 Untuk menghindari scope creep, hal berikut **tidak** dikerjakan sebagai bagian dari PRD ini meskipun ada di codebase PIN 11:
